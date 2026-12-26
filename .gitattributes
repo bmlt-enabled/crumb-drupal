@@ -14,4 +14,5 @@ tests/ export-ignore
 README.md export-ignore
 CHANGELOG.md export-ignore
 CONTRIBUTING.md export-ignore
+TODO.md export-ignore
 icon-256x256.png export-ignore
