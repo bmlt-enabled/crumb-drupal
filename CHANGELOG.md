@@ -6,6 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
+### Added
+- **Both** view (`view="both"`) — map above the list with no toggle. Available globally, per block, and per shortcode.
+- **Show Formats** and **Inline Formats** settings, block overrides, and `show_formats` / `inline_formats` shortcode attributes.
+- **Ask for Location on Page Load** setting, block override, and `geolocation_on_load` shortcode attribute. Requires Crumb Widget 1.7.0 (loaded from the CDN).
+- **Header** setting to show or hide the widget's header bar.
+- `[meeting_count]` and `[group_count]` shortcodes, fetched server-side from the saved BMLT server and cached for one hour. Both accept `service_body` and `format_ids`.
+- Drupal 12 support.
+- CI now runs Kernel tests on Drupal 11 and 12, and unit tests on PHP 8.5.
+- Documented the widget's `addressFormat` option and the `distance` and `formats` columns.
+
+### Fixed
+- Pretty meeting URLs (Base Path setting) returned a 404 on refresh or when opened directly.
+- Empty shortcode attributes such as `service_body=""` fell back to the saved setting and logged a PHP warning instead of removing the filter.
+- Shortcode values containing `&` were double-escaped when the editor stored it as `&amp;`, breaking `query` and `update_url`.
+- Pages and text containing the widget now update when the Crumb settings change.
+- A leading `?` or `&` on `query` is stripped.
+
+### Removed
+- Drupal 10 support. Drupal 11 or 12 is now required; Drupal 10 sites should stay on 0.9.0.
+
+### Changed
+- Updated development dependencies: PHPUnit 12.5, PHP_CodeSniffer 4, and Drupal Coder 9. Removed PHPCompatibility, which was not used by the lint rules.
+- Updated GitHub Actions to `actions/checkout@v7`, and Xdebug to 3.5.3 in the dev container.
+- The dev container runs Drupal 12 by default; set `DRUPAL_VERSION=11` for Drupal 11. Drush does not support Drupal 12 yet, so `make drush` is replaced by `make dr`.
+- Block and filter plugins use PHP attributes instead of deprecated annotations.
+
 ## [0.9.0] - 2026-10-08
 
 ### Added
@@ -68,7 +96,8 @@ Initial release. Wraps the [Crumb meeting finder widget](https://github.com/bmlt
 - Crumb logo (`crumb-logo.svg`) and project icon (`icon-256x256.png`).
 - `LICENSE.txt` (GPL-2.0-or-later) — required for drupal.org publication.
 
-[Unreleased]: https://github.com/bmlt-enabled/crumb-drupal/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/bmlt-enabled/crumb-drupal/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/bmlt-enabled/crumb-drupal/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/bmlt-enabled/crumb-drupal/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/bmlt-enabled/crumb-drupal/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/bmlt-enabled/crumb-drupal/compare/v0.6.0...v0.7.0

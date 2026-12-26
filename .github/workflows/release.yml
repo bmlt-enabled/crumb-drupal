@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out code 🛒
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup PHP 🐫
         uses: shivammathur/setup-php@v2
@@ -34,10 +34,10 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        php-version: ["8.3", "8.4"]
+        php-version: ["8.3", "8.4", "8.5"]
     steps:
       - name: Check out code 🛒
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup PHP 🐫
         uses: shivammathur/setup-php@v2
@@ -52,6 +52,39 @@ jobs:
       - name: Run PHPUnit 🧪
         run: vendor/bin/phpunit --colors=always
 
+  kernel:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        drupal-version: ["11", "12"]
+    steps:
+      - name: Check out code 🛒
+        uses: actions/checkout@v7
+        with:
+          path: crumb
+
+      - name: Setup PHP 🐫
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.5
+          extensions: mbstring, dom, gd, pdo_sqlite
+          tools: composer
+
+      - name: Install Drupal 💧
+        run: |
+          composer create-project "drupal/recommended-project:^${{ matrix.drupal-version }}" drupal --no-install --no-interaction
+          # Drupal 12 leaves its test classes out of the zip package.
+          composer --working-dir=drupal config preferred-install.drupal/core source
+          composer --working-dir=drupal require --dev "drupal/core-dev:^${{ matrix.drupal-version }}" -W --no-interaction --no-progress
+          mkdir -p drupal/web/modules/custom
+          ln -s "$GITHUB_WORKSPACE/crumb" drupal/web/modules/custom/crumb
+
+      - name: Run Kernel tests 🧪
+        working-directory: drupal
+        env:
+          SIMPLETEST_DB: sqlite://localhost//tmp/crumb-test.sqlite
+        run: vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/crumb/tests/src/Kernel
+
   package:
     runs-on: ubuntu-24.04
     env:
@@ -59,12 +92,12 @@ jobs:
       DIST_DIR_GITHUB: dist/github
       MODULE: crumb
       GITHUB_RELEASE_FILENAME: crumb.zip
-    needs: [lint, test]
+    needs: [lint, test, kernel]
     permissions:
       contents: write
     steps:
       - name: Check out code 🛒
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Build package 🔧
         run: |

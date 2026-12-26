@@ -14,6 +14,9 @@ crumb.settings:
     view:
       type: string
       label: 'Default view'
+    hide_header:
+      type: string
+      label: 'Hide header'
     language:
       type: string
       label: 'Language'
@@ -26,6 +29,9 @@ crumb.settings:
     geolocation:
       type: string
       label: 'Geolocation'
+    geolocation_on_load:
+      type: string
+      label: 'Ask for location on page load'
     geolocation_radius:
       type: string
       label: 'Geolocation radius'
@@ -35,6 +41,12 @@ crumb.settings:
     columns:
       type: string
       label: 'Columns'
+    show_formats:
+      type: string
+      label: 'Show formats'
+    inline_formats:
+      type: string
+      label: 'Inline formats'
     widget_config:
       type: string
       label: 'Widget configuration JSON'
@@ -61,6 +73,9 @@ block.settings.crumb_widget:
     geolocation:
       type: string
       label: 'Geolocation override'
+    geolocation_on_load:
+      type: string
+      label: 'Ask for location on page load override'
     geolocation_radius:
       type: string
       label: 'Geolocation radius override'
@@ -70,6 +85,12 @@ block.settings.crumb_widget:
     columns:
       type: string
       label: 'Columns override'
+    show_formats:
+      type: string
+      label: 'Show formats override'
+    inline_formats:
+      type: string
+      label: 'Inline formats override'
     query:
       type: string
       label: 'Raw BMLT query override'

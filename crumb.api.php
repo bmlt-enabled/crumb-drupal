@@ -12,8 +12,9 @@ declare(strict_types=1);
  *
  * @param array $config
  *   The widget configuration array. See https://crumb.bmlt.app/ for available
- *   keys (language, geolocation, geolocationRadius, height, darkMode,
- *   nowOffset, hideHeader, columns, map, …).
+ *   keys (language, geolocation, geolocationOnLoad, geolocationRadius,
+ *   addressFormat, height, darkMode, nowOffset, inProgressOpen, hideHeader,
+ *   columns, showFormats, inlineFormats, map, …).
  */
 function hook_crumb_config_alter(array &$config): void {
   $config['language'] = 'es';

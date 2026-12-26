@@ -375,4 +375,60 @@ class CrumbRendererTest extends TestCase {
     $this->assertArrayNotHasKey('data-update-url', $build['widget']['#attributes']);
   }
 
+  public function testBothViewIsApplied(): void {
+    $build = $this->makeRenderer(['view' => 'both'])->build();
+    $this->assertSame('both', $build['widget']['#attributes']['data-view']);
+  }
+
+  public function testBlankServerOverrideInherits(): void {
+    $build = $this->makeRenderer()->build(['server' => '']);
+    $this->assertSame('https://example.com/main_server/', $build['widget']['#attributes']['data-server']);
+  }
+
+  public function testQueryLeadingSeparatorStripped(): void {
+    $build = $this->makeRenderer()->build(['query' => '&weekdays=2']);
+    $this->assertSame('weekdays=2', $build['widget']['#attributes']['data-query']);
+  }
+
+  public function testFormatDisplaySettingsAndOverrides(): void {
+    $renderer = $this->makeRenderer(['show_formats' => '1', 'inline_formats' => 'M,W']);
+    $attributes = $renderer->build()['widget']['#attributes'];
+    $this->assertSame('1', $attributes['data-show-formats']);
+    $this->assertSame('M,W', $attributes['data-inline-formats']);
+
+    $attributes = $renderer->build(['show_formats' => 'false', 'inline_formats' => ''])['widget']['#attributes'];
+    $this->assertSame('0', $attributes['data-show-formats']);
+    $this->assertArrayNotHasKey('data-inline-formats', $attributes);
+  }
+
+  public function testFormatDisplayOmittedByDefault(): void {
+    $attributes = $this->makeRenderer()->build()['widget']['#attributes'];
+    $this->assertArrayNotHasKey('data-show-formats', $attributes);
+    $this->assertArrayNotHasKey('data-inline-formats', $attributes);
+  }
+
+  public function testGeolocationOnLoadPrecedence(): void {
+    $script = fn(array $settings, array $overrides = []) => $this->makeRenderer($settings)->build($overrides)['#attached']['html_head'][0][0]['#value'];
+    $json = json_encode(['geolocationOnLoad' => TRUE]);
+
+    $this->assertStringContainsString('"geolocationOnLoad":false', $script(['geolocation_on_load' => '0']));
+    $this->assertStringContainsString('"geolocationOnLoad":true', $script(['geolocation_on_load' => '0', 'widget_config' => $json]));
+    $this->assertStringContainsString('"geolocationOnLoad":false', $script(['widget_config' => $json], ['geolocation_on_load' => 'false']));
+    $this->assertStringContainsString('"geolocationOnLoad":false', $script(['geolocation_on_load' => '0'], ['geolocation_on_load' => '']));
+  }
+
+  public function testHideHeaderSettingYieldsToWidgetConfig(): void {
+    $script = fn(array $settings) => $this->makeRenderer($settings)->build()['#attached']['html_head'][0][0]['#value'];
+    $this->assertStringContainsString('"hideHeader":true', $script(['hide_header' => '1']));
+    $this->assertStringContainsString('"hideHeader":false', $script([
+      'hide_header' => '1',
+      'widget_config' => json_encode(['hideHeader' => FALSE]),
+    ]));
+  }
+
+  public function testBuildVariesWithSettings(): void {
+    $this->assertSame(['config:crumb.settings'], $this->makeRenderer()->build()['#cache']['tags']);
+    $this->assertSame(['config:crumb.settings'], $this->makeRenderer(['server' => ''])->build()['#cache']['tags']);
+  }
+
 }
