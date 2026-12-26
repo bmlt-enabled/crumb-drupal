@@ -16,13 +16,13 @@ Once your pull request is merged, it will be released in the next version.
 The dev stack runs in Docker — you don't need PHP, Drupal, or MariaDB on your host.
 
 ```bash
-make dev          # Bring up Drupal 11 + MariaDB on http://localhost:8080
+make dev          # Bring up Drupal 12 + MariaDB (DRUPAL_VERSION=11 for 11) on http://localhost:8080
 ```
 
 On first boot the container auto-installs Drupal (Standard profile) and enables the `crumb` module. Default admin credentials are `admin` / `admin`.
 
 ```bash
-make drush ARGS="status"   # Run drush in the running container
+make dr ARGS="cache:rebuild"   # Run Drupal's dr command in the running container
 make shell                 # Open a bash shell in the drupal container
 make logs                  # Tail container logs
 make down                  # Stop the stack (preserves DB volume)
@@ -32,7 +32,7 @@ make nuke                  # Stop and wipe DB volume for a clean reinstall
 The repo is mounted at `/opt/drupal/web/modules/custom/crumb`, so PHP edits take effect immediately. After editing routing, services, libraries, plugin annotations, or config schema, clear the cache:
 
 ```bash
-make drush ARGS="cr"
+make dr ARGS="cache:rebuild"
 ```
 
 ### Configuring the widget
@@ -86,7 +86,18 @@ class MyTest extends TestCase {
 }
 ```
 
-Kernel and Functional tests (which require a full Drupal install) are not currently in this repo's test job; if you add them, run them inside the dev container against a real Drupal install.
+### Kernel tests
+
+`tests/src/Kernel` covers routing, the text filter, and counts. These need a full Drupal install with `drupal/core-dev`, so `make test` skips them; CI runs them on Drupal 11 and 12. From the Drupal root:
+
+```bash
+# Drupal 12 leaves its test classes out of the zip package, so install core from source.
+composer config preferred-install.drupal/core source
+composer reinstall drupal/core
+
+SIMPLETEST_DB=sqlite://localhost//tmp/crumb-test.sqlite \
+  vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/crumb/tests/src/Kernel
+```
 
 ## Continuous Integration
 

@@ -6,7 +6,6 @@ namespace Drupal\crumb\Form;
 
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\crumb\CrumbRenderer;
 
 /**
  * Settings form for the Crumb widget.
@@ -85,9 +84,22 @@ class CrumbSettingsForm extends ConfigFormBase {
         '' => $this->t('— Widget Default (list) —'),
         'list' => $this->t('List'),
         'map' => $this->t('Map'),
+        'both' => $this->t('Both (map above list)'),
       ],
       '#default_value' => $config->get('view') ?? '',
       '#description' => $this->t('Optional. Sets the default view when the widget loads. Can be overridden via the <code>?view=</code> query parameter, or per-block / per-shortcode.'),
+    ];
+
+    $form['hide_header'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Header'),
+      '#options' => [
+        '' => $this->t('— Widget Default (visible) —'),
+        '0' => $this->t('Visible'),
+        '1' => $this->t('Hidden'),
+      ],
+      '#default_value' => $config->get('hide_header') ?? '',
+      '#description' => $this->t('Optional. Hides the header bar (title, counts, and search/filter controls). Ignored if <code>hideHeader</code> is already set in Widget Configuration JSON.'),
     ];
 
     $form['language'] = [
@@ -126,6 +138,18 @@ class CrumbSettingsForm extends ConfigFormBase {
       '#description' => $this->t('Optional. Enable or disable location-based search (the Near Me button and typed-location search). Widget defaults to off for most servers, and on when the BMLT Server URL points at the unconstrained aggregator with no service body set. Can be overridden per-block or per-shortcode. Ignored if <code>geolocation</code> is already set in Widget Configuration JSON.'),
     ];
 
+    $form['geolocation_on_load'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Ask for Location on Page Load'),
+      '#options' => [
+        '' => $this->t('— Widget Default (yes) —'),
+        '1' => $this->t('Yes'),
+        '0' => $this->t('No'),
+      ],
+      '#default_value' => $config->get('geolocation_on_load') ?? '',
+      '#description' => $this->t('Optional. Only applies when geolocation is on. Choose No to show the full meeting list first and ask only when the visitor uses Near Me. Ignored on the aggregator with no service body. Can be overridden per-block or per-shortcode. Ignored if <code>geolocationOnLoad</code> is already set in Widget Configuration JSON.'),
+    ];
+
     $form['geolocation_radius'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Geolocation Radius'),
@@ -147,20 +171,44 @@ class CrumbSettingsForm extends ConfigFormBase {
     $form['columns'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Columns'),
-      '#description' => $this->t('Optional. Comma-separated list of columns to show in list view (e.g. <code>time,name,location,address,service_body</code>). Omit a name to hide that column. Leave empty to use the widget default. Can be overridden per-block or per-shortcode.'),
+      '#description' => $this->t('Optional. Comma-separated list of columns to show in list view (e.g. <code>time,name,location,address,service_body</code>). Available: <code>time</code>, <code>distance</code> (only with geolocation), <code>name</code>, <code>location</code>, <code>address</code>, <code>service_body</code>, <code>formats</code>. They render in the order listed. Omit a name to hide that column. Leave empty to use the widget default. Can be overridden per-block or per-shortcode.'),
       '#default_value' => $config->get('columns') ?? '',
       '#placeholder' => 'time,name,location,address,service_body',
+    ];
+
+    $form['show_formats'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Show Formats'),
+      '#options' => [
+        '' => $this->t('— Widget Default (hidden) —'),
+        '1' => $this->t('Shown'),
+        '0' => $this->t('Hidden'),
+      ],
+      '#default_value' => $config->get('show_formats') ?? '',
+      '#description' => $this->t('Optional. Shows a comma-separated list of format codes (e.g. <code>C, O, BT</code>) beneath each meeting name.'),
+    ];
+
+    $form['inline_formats'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Inline Formats'),
+      '#description' => $this->t('Optional. Comma-separated BMLT format keys (e.g. <code>M,W</code>) to highlight next to each meeting name, shown as their localized names. Keys vary by server. Can be overridden per-block or per-shortcode.'),
+      '#default_value' => $config->get('inline_formats') ?? '',
+      '#placeholder' => 'M,W',
     ];
 
     $example_config = json_encode([
       'language' => 'en',
       'geolocation' => TRUE,
+      'geolocationOnLoad' => TRUE,
       'geolocationRadius' => -50,
+      'addressFormat' => '{street}, {city}, {province}, {postal_code}',
       'height' => 800,
       'darkMode' => 'auto',
       'nowOffset' => 10,
       'hideHeader' => FALSE,
       'columns' => ['time', 'name', 'location', 'address'],
+      'showFormats' => FALSE,
+      'inlineFormats' => ['M', 'W'],
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
     $form['advanced'] = [
@@ -191,6 +239,7 @@ class CrumbSettingsForm extends ConfigFormBase {
         <ul>
           <li><strong>Block:</strong> place the "Crumb meeting finder" block in any region.</li>
           <li><strong>Shortcode in body fields:</strong> add the "Crumb meeting finder shortcode" filter to a text format, then use <code>[crumb]</code> or <code>[crumb server="…" service_body="42" view="map" geolocation="true" geolocation_radius="-50"]</code>.</li>
+          <li><strong>Counts in body fields:</strong> with the same filter, <code>[meeting_count]</code> and <code>[group_count]</code> print totals for the settings above.</li>
         </ul>'),
     ];
 
@@ -239,11 +288,15 @@ class CrumbSettingsForm extends ConfigFormBase {
       ->set('css_template', (string) $form_state->getValue('css_template'))
       ->set('base_path', trim((string) $form_state->getValue('base_path'), "/ \t\n\r\0\x0B"))
       ->set('view', (string) $form_state->getValue('view'))
+      ->set('hide_header', (string) $form_state->getValue('hide_header'))
       ->set('language', (string) $form_state->getValue('language'))
       ->set('geolocation', (string) $form_state->getValue('geolocation'))
+      ->set('geolocation_on_load', (string) $form_state->getValue('geolocation_on_load'))
       ->set('geolocation_radius', $geo_radius)
       ->set('update_url', trim((string) $form_state->getValue('update_url')))
       ->set('columns', trim((string) $form_state->getValue('columns')))
+      ->set('show_formats', (string) $form_state->getValue('show_formats'))
+      ->set('inline_formats', trim((string) $form_state->getValue('inline_formats')))
       ->set('widget_config', $widget_config)
       ->save();
 

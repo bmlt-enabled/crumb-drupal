@@ -3,16 +3,15 @@ set -e
 
 DRUPAL_ROOT="/opt/drupal"
 WEB_ROOT="${DRUPAL_ROOT}/web"
-SETTINGS="${WEB_ROOT}/sites/default/settings.php"
 
-DRUPAL_DB_HOST="${DRUPAL_DB_HOST:-db}"
-DRUPAL_DB_NAME="${DRUPAL_DB_NAME:-drupal}"
-DRUPAL_DB_USER="${DRUPAL_DB_USER:-drupal}"
-DRUPAL_DB_PASS="${DRUPAL_DB_PASS:-drupal}"
-DRUPAL_SITE_NAME="${DRUPAL_SITE_NAME:-Crumb Dev}"
-DRUPAL_ADMIN_USER="${DRUPAL_ADMIN_USER:-admin}"
-DRUPAL_ADMIN_PASS="${DRUPAL_ADMIN_PASS:-admin}"
-DRUPAL_PROFILE="${DRUPAL_PROFILE:-standard}"
+export DRUPAL_DB_HOST="${DRUPAL_DB_HOST:-db}"
+export DRUPAL_DB_NAME="${DRUPAL_DB_NAME:-drupal}"
+export DRUPAL_DB_USER="${DRUPAL_DB_USER:-drupal}"
+export DRUPAL_DB_PASS="${DRUPAL_DB_PASS:-drupal}"
+export DRUPAL_SITE_NAME="${DRUPAL_SITE_NAME:-Crumb Dev}"
+export DRUPAL_ADMIN_USER="${DRUPAL_ADMIN_USER:-admin}"
+export DRUPAL_ADMIN_PASS="${DRUPAL_ADMIN_PASS:-admin}"
+export DRUPAL_PROFILE="${DRUPAL_PROFILE:-standard}"
 
 cd "${DRUPAL_ROOT}"
 
@@ -33,32 +32,9 @@ for i in $(seq 1 60); do
   sleep 2
 done
 
-DB_URL="mysql://${DRUPAL_DB_USER}:${DRUPAL_DB_PASS}@${DRUPAL_DB_HOST}/${DRUPAL_DB_NAME}"
-
-# Install Drupal if not installed.
-if ! drush --root="${WEB_ROOT}" status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
-  echo "[crumb] Installing Drupal (${DRUPAL_PROFILE} profile)..."
-  rm -f "${SETTINGS}"
-  drush --root="${WEB_ROOT}" site:install "${DRUPAL_PROFILE}" \
-    --db-url="${DB_URL}" \
-    --site-name="${DRUPAL_SITE_NAME}" \
-    --account-name="${DRUPAL_ADMIN_USER}" \
-    --account-pass="${DRUPAL_ADMIN_PASS}" \
-    --yes
-  chown -R www-data:www-data "${WEB_ROOT}/sites"
-fi
-
-# Make sure crumb module is enabled (and re-cache after mount changes).
-if [ -d "${WEB_ROOT}/modules/custom/crumb" ]; then
-  if ! drush --root="${WEB_ROOT}" pm:list --status=enabled --type=module --field=name 2>/dev/null | grep -qx "crumb"; then
-    echo "[crumb] Enabling crumb module..."
-    drush --root="${WEB_ROOT}" -y en crumb || true
-  fi
-  drush --root="${WEB_ROOT}" -y cache:rebuild || true
-fi
-
-# Permission fix for bind-mount.
-chown -R www-data:www-data "${WEB_ROOT}/sites/default/files" 2>/dev/null || true
+# Install Drupal on first boot, enable the module, and rebuild caches.
+php /usr/local/share/crumb/install.php
+chown -R www-data:www-data "${WEB_ROOT}/sites"
 
 echo "[crumb] Ready. Login: ${DRUPAL_ADMIN_USER} / ${DRUPAL_ADMIN_PASS}"
 echo "[crumb] Settings: http://localhost:8080/admin/config/services/crumb"

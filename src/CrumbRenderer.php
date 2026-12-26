@@ -12,7 +12,7 @@ use Drupal\Core\Extension\ModuleHandlerInterface;
  */
 class CrumbRenderer {
 
-  public const ALLOWED_VIEWS = ['list', 'map'];
+  public const ALLOWED_VIEWS = ['list', 'map', 'both'];
 
   /**
    * Languages the widget supports (mirrors src/stores/localization.ts). */
@@ -29,31 +29,39 @@ class CrumbRenderer {
    * Build a render array for the widget.
    *
    * @param array $overrides
-   *   Per-instance overrides. Keys: server, service_body, view, geolocation.
+   *   Per-instance overrides. Keys: server, service_body, format_ids, view,
+   *   columns, show_formats, inline_formats, language, geolocation,
+   *   geolocation_on_load, geolocation_radius, update_url, query.
    *   Use NULL to fall back to saved config; '' (empty string) explicitly omits
    *   service_body so all meetings show.
    */
   public function build(array $overrides = []): array {
     $config = $this->configFactory->get('crumb.settings');
 
-    $server = trim((string) ($overrides['server'] ?? $config->get('server') ?? ''));
+    // A blank server override inherits; the widget cannot work without one.
+    $server = trim((string) ($overrides['server'] ?? '')) ?: trim((string) ($config->get('server') ?? ''));
+    // Rebuild cached text and blocks when the settings change.
+    $cache = ['tags' => ['config:crumb.settings']];
     if ($server === '') {
       return [
+        '#cache' => $cache,
         '#markup' => '<p style="color:red"><strong>Crumb:</strong> a <code>server</code> URL is required.</p>',
       ];
     }
 
-    $service_body = $overrides['service_body'] ?? $config->get('service_body');
-    $format_ids   = $overrides['format_ids'] ?? $config->get('format_ids');
-    $view_raw     = $overrides['view'] ?? $config->get('view') ?? '';
-    $view         = in_array($view_raw, self::ALLOWED_VIEWS, TRUE) ? $view_raw : '';
-    $base_path    = trim((string) ($config->get('base_path') ?? ''), '/');
-    $template     = (string) ($config->get('css_template') ?? '');
-    $update_url   = trim((string) ($overrides['update_url'] ?? $config->get('update_url') ?? ''));
-    $columns      = trim((string) ($overrides['columns'] ?? $config->get('columns') ?? ''));
+    $service_body   = $overrides['service_body'] ?? $config->get('service_body');
+    $format_ids     = $overrides['format_ids'] ?? $config->get('format_ids');
+    $view_raw       = $overrides['view'] ?? $config->get('view') ?? '';
+    $view           = in_array($view_raw, self::ALLOWED_VIEWS, TRUE) ? $view_raw : '';
+    $base_path      = trim((string) ($config->get('base_path') ?? ''), '/');
+    $template       = (string) ($config->get('css_template') ?? '');
+    $update_url     = trim((string) ($overrides['update_url'] ?? $config->get('update_url') ?? ''));
+    $columns        = trim((string) ($overrides['columns'] ?? $config->get('columns') ?? ''));
+    $show_formats   = trim((string) ($overrides['show_formats'] ?? $config->get('show_formats') ?? ''));
+    $inline_formats = trim((string) ($overrides['inline_formats'] ?? $config->get('inline_formats') ?? ''));
     // Raw BMLT query — per-instance only, no global setting. When set, the widget
     // routes through rawQuery(), disables geolocation, and ignores service_body/format_ids.
-    $query = trim((string) ($overrides['query'] ?? ''));
+    $query = ltrim(trim((string) ($overrides['query'] ?? '')), '?&');
 
     $attributes = [
       'id' => 'crumb-widget',
@@ -77,6 +85,12 @@ class CrumbRenderer {
     if ($columns !== '') {
       $attributes['data-columns'] = $columns;
     }
+    if ($show_formats !== '') {
+      $attributes['data-show-formats'] = filter_var($show_formats, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+    }
+    if ($inline_formats !== '') {
+      $attributes['data-inline-formats'] = $inline_formats;
+    }
     if ($query !== '') {
       $attributes['data-query'] = $query;
     }
@@ -96,7 +110,7 @@ class CrumbRenderer {
 
     $config_array = $this->buildWidgetConfig();
 
-    if (isset($overrides['geolocation']) && $overrides['geolocation'] !== NULL) {
+    if (isset($overrides['geolocation']) && $overrides['geolocation'] !== '') {
       $config_array['geolocation'] = filter_var(
         $overrides['geolocation'],
         FILTER_VALIDATE_BOOLEAN
@@ -108,6 +122,22 @@ class CrumbRenderer {
     $geo_setting = (string) ($config->get('geolocation') ?? '');
     if ($geo_setting !== '' && !isset($config_array['geolocation'])) {
       $config_array['geolocation'] = ($geo_setting === '1');
+    }
+
+    // Ask for the visitor's location on page load: override, JSON, then setting.
+    $on_load_override = trim((string) ($overrides['geolocation_on_load'] ?? ''));
+    $on_load_setting = (string) ($config->get('geolocation_on_load') ?? '');
+    if ($on_load_override !== '') {
+      $config_array['geolocationOnLoad'] = filter_var($on_load_override, FILTER_VALIDATE_BOOLEAN);
+    }
+    elseif ($on_load_setting !== '' && !isset($config_array['geolocationOnLoad'])) {
+      $config_array['geolocationOnLoad'] = ($on_load_setting === '1');
+    }
+
+    // Header visibility is site-wide; widget_config JSON wins.
+    $hide_header = (string) ($config->get('hide_header') ?? '');
+    if ($hide_header !== '' && !isset($config_array['hideHeader'])) {
+      $config_array['hideHeader'] = ($hide_header === '1');
     }
 
     // Merge geolocation_radius admin setting if not already set in widget_config JSON.
@@ -166,6 +196,7 @@ class CrumbRenderer {
           'widget' => $widget,
         ],
         '#attached' => $attached,
+        '#cache' => $cache,
       ];
     }
     if ($template === 'full_width_force') {
@@ -178,6 +209,7 @@ class CrumbRenderer {
           'widget' => $widget,
         ],
         '#attached' => $attached,
+        '#cache' => $cache,
       ];
     }
 
@@ -187,6 +219,7 @@ class CrumbRenderer {
     return [
       'widget' => $widget,
       '#attached' => $attached,
+      '#cache' => $cache,
     ];
   }
 

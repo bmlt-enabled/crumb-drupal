@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace Drupal\crumb\Plugin\Block;
 
+use Drupal\Core\Block\Attribute\Block;
 use Drupal\Core\Block\BlockBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\crumb\CrumbRenderer;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Provides a "Crumb meeting finder" block.
- *
- * @Block(
- *   id = "crumb_widget",
- *   admin_label = @Translation("Crumb meeting finder"),
- *   category = @Translation("BMLT")
- * )
  */
+#[Block(
+  id: 'crumb_widget',
+  admin_label: new TranslatableMarkup('Crumb meeting finder'),
+  category: new TranslatableMarkup('BMLT'),
+)]
 class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
 
   public function __construct(
@@ -33,7 +34,7 @@ class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     return new static(
       $configuration,
       $plugin_id,
@@ -53,9 +54,12 @@ class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
       'view' => '',
       'language' => '',
       'geolocation' => '',
+      'geolocation_on_load' => '',
       'geolocation_radius' => '',
       'update_url' => '',
       'columns' => '',
+      'show_formats' => '',
+      'inline_formats' => '',
       'query' => '',
     ] + parent::defaultConfiguration();
   }
@@ -92,6 +96,7 @@ class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
         '' => $this->t('— Inherit —'),
         'list' => $this->t('List'),
         'map' => $this->t('Map'),
+        'both' => $this->t('Both (map above list)'),
       ],
       '#default_value' => $config['view'] ?? '',
     ];
@@ -128,6 +133,17 @@ class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
       ],
       '#default_value' => $config['geolocation'] ?? '',
     ];
+    $form['geolocation_on_load'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Ask for Location on Page Load'),
+      '#options' => [
+        '' => $this->t('— Inherit —'),
+        'true' => $this->t('Yes'),
+        'false' => $this->t('No'),
+      ],
+      '#default_value' => $config['geolocation_on_load'] ?? '',
+      '#description' => $this->t('Optional. Only applies when geolocation is on. Choose No to show the full meeting list first and ask only when the visitor uses Near Me. Ignored on the aggregator with no service body.'),
+    ];
     $form['geolocation_radius'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Geolocation Radius'),
@@ -146,9 +162,27 @@ class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
     $form['columns'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Columns'),
-      '#description' => $this->t('Optional. Comma-separated list of columns to show in list view. Leave empty to inherit.'),
+      '#description' => $this->t('Optional. Comma-separated list of columns to show in list view. Available: <code>time</code>, <code>distance</code> (only with geolocation), <code>name</code>, <code>location</code>, <code>address</code>, <code>service_body</code>, <code>formats</code>. They render in the order listed. Leave empty to inherit.'),
       '#default_value' => $config['columns'] ?? '',
       '#placeholder' => 'time,name,location,address,service_body',
+    ];
+    $form['show_formats'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Show Formats'),
+      '#options' => [
+        '' => $this->t('— Inherit —'),
+        '1' => $this->t('Shown'),
+        '0' => $this->t('Hidden'),
+      ],
+      '#default_value' => $config['show_formats'] ?? '',
+      '#description' => $this->t('Optional. Shows a comma-separated list of format codes (e.g. <code>C, O, BT</code>) beneath each meeting name.'),
+    ];
+    $form['inline_formats'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Inline Formats'),
+      '#description' => $this->t('Optional. Comma-separated BMLT format keys (e.g. <code>M,W</code>) to highlight next to each meeting name, shown as their localized names. Keys vary by server. Leave empty to inherit.'),
+      '#default_value' => $config['inline_formats'] ?? '',
+      '#placeholder' => 'M,W',
     ];
     $form['query'] = [
       '#type' => 'textfield',
@@ -173,9 +207,12 @@ class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
       'view',
       'language',
       'geolocation',
+      'geolocation_on_load',
       'geolocation_radius',
       'update_url',
       'columns',
+      'show_formats',
+      'inline_formats',
       'query',
     ];
     foreach ($keys as $key) {
@@ -217,6 +254,11 @@ class CrumbBlock extends BlockBase implements ContainerFactoryPluginInterface {
     }
     if (isset($config['columns']) && $config['columns'] !== '') {
       $overrides['columns'] = trim($config['columns']);
+    }
+    foreach (['geolocation_on_load', 'show_formats', 'inline_formats'] as $key) {
+      if (isset($config[$key]) && $config[$key] !== '') {
+        $overrides[$key] = $config[$key];
+      }
     }
     if (isset($config['query']) && $config['query'] !== '') {
       $overrides['query'] = trim($config['query']);

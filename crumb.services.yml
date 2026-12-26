@@ -2,3 +2,17 @@ services:
   crumb.renderer:
     class: Drupal\crumb\CrumbRenderer
     arguments: ['@config.factory', '@module_handler']
+  crumb.counter:
+    class: Drupal\crumb\CrumbCounter
+    arguments: ['@config.factory', '@http_client', '@cache.default', '@datetime.time']
+  crumb.path_processor:
+    class: Drupal\crumb\PathProcessor\CrumbPathProcessor
+    arguments: ['@config.factory', '@path_alias.manager', !service_closure '@router.route_provider']
+    tags:
+      # After the language prefix is removed (300), before aliases resolve (100).
+      - { name: path_processor_inbound, priority: 150 }
+  crumb.base_path_subscriber:
+    class: Drupal\crumb\EventSubscriber\CrumbBasePathSubscriber
+    arguments: ['@config.factory', '@cache_tags.invalidator']
+    tags:
+      - { name: event_subscriber }

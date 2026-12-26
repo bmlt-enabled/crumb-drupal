@@ -45,7 +45,7 @@ test: composer  ## Run PHPUnit unit tests
 	vendor/bin/phpunit --colors=always
 
 .PHONY: dev
-dev:  ## Start the local Drupal stack via docker compose
+dev:  ## Start the local Drupal stack (DRUPAL_VERSION=11 for Drupal 11)
 	docker compose up --build
 
 .PHONY: down
@@ -60,9 +60,9 @@ nuke:  ## Stop the stack and wipe volumes (fresh DB next time)
 shell:  ## Open a shell in the running drupal container
 	docker compose exec drupal bash
 
-.PHONY: drush
-drush:  ## Run drush in the container, e.g. `make drush ARGS="cr"`
-	docker compose exec -T drupal drush $(ARGS)
+.PHONY: dr
+dr:  ## Run Drupal's dr command in the container, e.g. `make dr ARGS="cache:rebuild"`
+	docker compose exec -T drupal dr $(ARGS)
 
 .PHONY: logs
 logs:  ## Tail logs from the drupal container
